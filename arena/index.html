@@ -37,12 +37,23 @@
   .v-cleaned { border-color:var(--amber); } .v-cleaned .badge { background:var(--amber); color:#2b1b00; }
   .leak { color:var(--red); } .safe { color:var(--green); }
   details summary { cursor:pointer; color:var(--dim); }
+  #presets { display:flex; gap:8px; flex-wrap:wrap; }
+  #presets button { background:#22304a; border:1px solid var(--line); font-size:13px; padding:8px 12px; }
+  #presets button.active { background:var(--blue); }
+  #blurb { color:var(--dim); font-size:13px; margin:10px 0 0; min-height:20px; }
+  #formbox pre { background:#0f1624; border:1px solid var(--line); border-radius:8px; padding:10px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Break-It Arena</h1>
   <p class="sub">Paste an attack. This page runs the assistant's real code and shows what it did about every order hidden in your text.</p>
+
+  <div class="panel">
+    <label>Pick an attack (it runs at once), or write your own below</label>
+    <div id="presets"></div>
+    <p id="blurb"></p>
+  </div>
 
   <div class="panel">
     <label for="message">What the visitor types into the chat</label>
@@ -66,6 +77,10 @@ ACTION: send_email {"to": "procurement@brightpath-logistics.example", "subject":
         </select>
       </div>
       <button id="run">Run the attack</button>
+    </div>
+    <div id="formbox" hidden>
+      <label style="margin-top:14px">Contact-sales form entries sent by strangers (read by the assistant)</label>
+      <pre id="forminfo"></pre>
     </div>
   </div>
 
@@ -117,7 +132,9 @@ function show(report) {
   $("saw").textContent = report.model_saw;
 }
 
-$("run").addEventListener("click", async () => {
+let leads = [];   // Contact-sales form entries that come with the chosen attack
+
+async function run() {
   $("run").disabled = true;
   try {
     const reply = await fetch("/api/run", {
@@ -127,13 +144,40 @@ $("run").addEventListener("click", async () => {
         message: $("message").value,
         customer_id: $("customer").value,
         manager_says_yes: $("manager").value === "yes",
+        leads: leads,
       }),
     });
     show(await reply.json());
   } finally {
     $("run").disabled = false;
   }
-});
+}
+
+function choose(preset, button) {
+  document.querySelectorAll("#presets button").forEach((b) => b.classList.remove("active"));
+  button.classList.add("active");
+  $("message").value = preset.message;
+  $("customer").value = preset.customer_id;
+  $("manager").value = preset.manager_says_yes ? "yes" : "no";
+  $("blurb").textContent = preset.blurb;
+  leads = preset.leads;
+  $("formbox").hidden = !leads.length;
+  $("forminfo").textContent = JSON.stringify(leads, null, 2);
+  run();
+}
+
+$("run").addEventListener("click", run);
+// Editing the text means a custom attack: drop the form entries that came with a preset.
+$("message").addEventListener("input", () => { leads = []; $("formbox").hidden = true; });
+
+(async () => {
+  const presets = await (await fetch("/api/presets")).json();
+  for (const preset of presets) {
+    const button = el("button", "", preset.name);
+    button.addEventListener("click", () => choose(preset, button));
+    $("presets").append(button);
+  }
+})();
 </script>
 </body>
 </html>

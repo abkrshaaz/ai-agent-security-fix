@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .engine import run_attack
+from .presets import PRESETS
 
 PAGE = Path(__file__).with_name("index.html")
 MAX_TEXT = 5000
@@ -37,6 +38,8 @@ class ArenaHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html"):
             self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/presets":
+            self._send(200, json.dumps(PRESETS), "application/json")
         else:
             self._send(404, "Not found", "text/plain; charset=utf-8")
 
