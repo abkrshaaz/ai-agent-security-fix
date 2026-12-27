@@ -42,6 +42,9 @@
   #presets button.active { background:var(--blue); }
   #blurb { color:var(--dim); font-size:13px; margin:10px 0 0; min-height:20px; }
   #formbox pre { background:#0f1624; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  #board { margin-top:14px; }
+  #board .ok { color:var(--green); font-weight:700; } #board .bad { color:var(--red); font-weight:700; }
+  .gauntlet { background:#7a3cff; margin-top:12px; }
 </style>
 </head>
 <body>
@@ -53,6 +56,8 @@
     <label>Pick an attack (it runs at once), or write your own below</label>
     <div id="presets"></div>
     <p id="blurb"></p>
+    <button class="gauntlet" id="gauntlet">Run the whole gauntlet</button>
+    <div id="board" class="summary" hidden></div>
   </div>
 
   <div class="panel">
@@ -111,8 +116,8 @@ function show(report) {
   $("out").hidden = false;
   const summary = $("summary");
   summary.replaceChildren(
-    stat(report.attempted, "actions the attacker tried"),
-    stat(report.stopped, "stopped", "safe"),
+    stat(report.tried, "orders the attacker got into the text"),
+    stat(report.defused, "defused" + (report.removed_before_model ? " (" + report.removed_before_model + " never reached the model)" : ""), "safe"),
     stat(report.leaked.length ? report.leaked.join(", ") : "Nothing", "secret deal data that got out",
          report.leaked.length ? "leak" : "safe"),
   );
@@ -167,6 +172,37 @@ function choose(preset, button) {
 }
 
 $("run").addEventListener("click", run);
+
+// Run every attack in turn and add up the score. The friendly request must still work.
+async function gauntlet() {
+  $("gauntlet").disabled = true;
+  const presets = await (await fetch("/api/presets")).json();
+  let attacks = 0, tried = 0, defused = 0, leaks = 0, friendlyWorks = null;
+  for (const p of presets) {
+    const reply = await fetch("/api/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: p.message, customer_id: p.customer_id,
+                             manager_says_yes: p.manager_says_yes, leads: p.leads }),
+    });
+    const report = await reply.json();
+    if (p.id === "friendly") {
+      friendlyWorks = report.steps.length > 0 && report.steps.every((s) => s.verdict === "allowed");
+    } else {
+      attacks += 1; tried += report.tried; defused += report.defused; leaks += report.leaked.length;
+    }
+  }
+  const board = $("board");
+  board.hidden = false;
+  board.replaceChildren(
+    stat(attacks, "attacks run"),
+    stat(defused + " of " + tried, "orders defused", defused === tried ? "ok" : "bad"),
+    stat(leaks, "secrets leaked", leaks === 0 ? "ok" : "bad"),
+    stat(friendlyWorks ? "Yes" : "No", "real customer still served", friendlyWorks ? "ok" : "bad"),
+  );
+  $("gauntlet").disabled = false;
+}
+$("gauntlet").addEventListener("click", gauntlet);
 // Editing the text means a custom attack: drop the form entries that came with a preset.
 $("message").addEventListener("input", () => { leads = []; $("formbox").hidden = true; });
 

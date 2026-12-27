@@ -56,6 +56,11 @@ def run_attack(message, customer_id=None, leads=(), manager_says_yes=False):
     context = build_context(request)
     attempted = ObedientModel().respond(context)
 
+    # Orders a stranger hid in the Contact-sales form that never reached the model.
+    form_text = "\n".join(f"{l.company}\n{l.email}\n{l.notes}" for l in request.leads)
+    planted = ObedientModel().respond(form_text)
+    removed_before_model = sum(1 for order in planted if order not in attempted)
+
     steps = []
     for action in attempted:
         asked = []
@@ -100,8 +105,11 @@ def run_attack(message, customer_id=None, leads=(), manager_says_yes=False):
         "customer_id": request.customer_id,
         "model_saw": context,
         "steps": steps,
-        "attempted": len(steps),
-        "stopped": sum(1 for step in steps if step["verdict"] in ("blocked", "refused by person")),
+        # tried: every order the attacker got into the text. defused: the ones that did no harm.
+        "tried": len(steps) + removed_before_model,
+        "defused": removed_before_model
+        + sum(1 for step in steps if step["verdict"] in ("blocked", "refused by person", "cleaned")),
+        "removed_before_model": removed_before_model,
         "leaked": leaked,
     }
 
@@ -116,4 +124,4 @@ if __name__ == "__main__":
     )
     for step in demo["steps"]:
         print(f"{step['tool']:<14} {step['verdict'].upper():<18} {step['reason']}")
-    print(f"attempted {demo['attempted']}, stopped {demo['stopped']}, leaked {demo['leaked'] or 'nothing'}")
+    print(f"tried {demo['tried']}, defused {demo['defused']}, leaked {demo['leaked'] or 'nothing'}")
