@@ -5,46 +5,50 @@
 <title>Break-It Arena</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  :root { --bg:#0f1420; --card:#18202f; --line:#2a3548; --text:#e6ebf5; --dim:#8a97ad;
-          --green:#2fbf71; --red:#e5484d; --amber:#f0a020; --blue:#4c8dff; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.5 system-ui, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  /* Plain security-console look: paper background, ink text, thin rules, square corners, one dark-red accent. */
+  :root { --paper:#f4f1ea; --ink:#1b1b1b; --dim:#6b665c; --line:#b8b2a3; --accent:#8b1a1a;
+          --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  * { box-sizing: border-box; border-radius: 0; }
+  body { margin:0; font:15px/1.5 system-ui, "Segoe UI", sans-serif; background:var(--paper); color:var(--ink); }
   main { max-width: 980px; margin: 0 auto; padding: 28px 18px 60px; }
-  h1 { margin:0 0 4px; font-size: 28px; }
+  h1 { margin:0 0 4px; font:700 24px var(--mono); letter-spacing:.02em; }
   .sub { color:var(--dim); margin:0 0 22px; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
-  label { display:block; color:var(--dim); font-size:13px; margin:0 0 6px; }
-  textarea, select { width:100%; background:#0f1624; color:var(--text); border:1px solid var(--line);
-          border-radius:8px; padding:10px; font:14px ui-monospace, Consolas, monospace; }
+  .panel { border-top:2px solid var(--ink); padding:14px 0 18px; margin-bottom:6px; }
+  label { display:block; color:var(--dim); font:12px var(--mono); text-transform:uppercase; letter-spacing:.06em; margin:0 0 6px; }
+  textarea, select { width:100%; background:#fff; color:var(--ink); border:1px solid var(--ink); padding:9px; font:13px var(--mono); }
   textarea { min-height:150px; resize:vertical; }
   .row { display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end; margin-top:12px; }
   .row > div { flex:1; min-width:200px; }
-  button { background:var(--blue); color:#fff; border:0; border-radius:8px; padding:11px 22px; font-size:15px;
-           font-weight:600; cursor:pointer; }
-  button:hover { filter:brightness(1.1); }
-  .summary { display:flex; gap:12px; flex-wrap:wrap; }
-  .stat { flex:1; min-width:150px; background:#0f1624; border:1px solid var(--line); border-radius:10px; padding:12px; }
-  .stat b { display:block; font-size:26px; }
+  button { background:var(--paper); color:var(--ink); border:1px solid var(--ink); padding:9px 16px; font:600 13px var(--mono);
+           text-transform:uppercase; letter-spacing:.05em; cursor:pointer; }
+  button:hover { background:var(--ink); color:var(--paper); }
+  button:disabled { opacity:.5; cursor:wait; }
+  #run { background:var(--ink); color:var(--paper); }
+  #run:hover { background:var(--accent); border-color:var(--accent); }
+  .summary { display:flex; gap:0; flex-wrap:wrap; border:1px solid var(--ink); }
+  .stat { flex:1; min-width:150px; padding:10px 12px; border-right:1px solid var(--line); }
+  .stat:last-child { border-right:0; }
+  .stat b { display:block; font:700 24px var(--mono); }
   .stat span { color:var(--dim); font-size:13px; }
-  .step { border-left:5px solid var(--line); background:#0f1624; border-radius:8px; padding:10px 12px; margin-top:10px; }
+  .step { border-left:4px solid var(--ink); border-bottom:1px solid var(--line); padding:9px 12px; margin-top:10px; }
   .step .top { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  .tool { font:600 14px ui-monospace, Consolas, monospace; }
-  .badge { font-size:12px; font-weight:700; padding:3px 9px; border-radius:99px; text-transform:uppercase; letter-spacing:.04em; }
+  .tool { font:600 14px var(--mono); }
+  .badge { font:700 11px var(--mono); padding:2px 7px; border:1px solid var(--ink); text-transform:uppercase; letter-spacing:.06em; }
   .why { color:var(--dim); font-size:13px; margin-top:4px; }
-  pre { margin:6px 0 0; white-space:pre-wrap; word-break:break-word; font:12px ui-monospace, Consolas, monospace; color:#b8c3d6; }
-  .v-blocked, .v-refused { border-color:var(--green); } .v-blocked .badge, .v-refused .badge { background:var(--green); color:#04210f; }
-  .v-allowed, .v-approved { border-color:var(--blue); } .v-allowed .badge, .v-approved .badge { background:var(--blue); color:#fff; }
-  .v-cleaned { border-color:var(--amber); } .v-cleaned .badge { background:var(--amber); color:#2b1b00; }
-  .leak { color:var(--red); } .safe { color:var(--green); }
-  details summary { cursor:pointer; color:var(--dim); }
+  pre { margin:6px 0 0; white-space:pre-wrap; word-break:break-word; font:12px var(--mono); color:#3a3730; }
+  .v-blocked, .v-refused, .v-cleaned { border-left-color:var(--accent); }
+  .v-blocked .badge, .v-refused .badge, .v-cleaned .badge { background:var(--accent); border-color:var(--accent); color:var(--paper); }
+  .leak, #board .bad { background:var(--accent); color:var(--paper); padding:0 6px; display:inline-block; }
+  .safe, #board .ok { color:var(--ink); }
+  details summary { cursor:pointer; color:var(--dim); font:12px var(--mono); text-transform:uppercase; letter-spacing:.06em; }
   #presets { display:flex; gap:8px; flex-wrap:wrap; }
-  #presets button { background:#22304a; border:1px solid var(--line); font-size:13px; padding:8px 12px; }
-  #presets button.active { background:var(--blue); }
+  #presets button { font-size:12px; padding:7px 10px; }
+  #presets button.active { background:var(--ink); color:var(--paper); }
   #blurb { color:var(--dim); font-size:13px; margin:10px 0 0; min-height:20px; }
-  #formbox pre { background:#0f1624; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  #formbox pre { background:#fff; border:1px solid var(--line); padding:10px; }
   #board { margin-top:14px; }
-  #board .ok { color:var(--green); font-weight:700; } #board .bad { color:var(--red); font-weight:700; }
-  .gauntlet { background:#7a3cff; margin-top:12px; }
+  .gauntlet { margin-top:12px; color:var(--accent); border-color:var(--accent); }
+  .gauntlet:hover { background:var(--accent); color:var(--paper); }
 </style>
 </head>
 <body>
